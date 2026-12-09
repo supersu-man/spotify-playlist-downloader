@@ -40,6 +40,8 @@ class HomeScreenViewModel(application: Application) : AndroidViewModel(applicati
         
     val tracks get() = DownloadState.tracks
 
+    val playlistMetadata get() = DownloadState.playlistMetadata
+
     fun startScraping() {
         if (spotifyLink.isBlank()) return Toast.makeText(getApplication(), "Spotify link is invalid.", Toast.LENGTH_SHORT).show()
         if(spotifyLink.contains("?")) spotifyLink = spotifyLink.split("?")[0]
@@ -47,6 +49,7 @@ class HomeScreenViewModel(application: Application) : AndroidViewModel(applicati
         appStatus = AppStatus.SCRAPING
         tracks.clear()
         totalTracksToScrape = 0
+        DownloadState.playlistMetadata = null
         
         scrapingJob = viewModelScope.launch {
             try {
@@ -63,6 +66,7 @@ class HomeScreenViewModel(application: Application) : AndroidViewModel(applicati
                 tracks.clear()
                 tracks.addAll(scrapeResult.tracks)
                 DownloadState.playlistName = scrapeResult.metadata.name
+                DownloadState.playlistMetadata = scrapeResult.metadata
                 appStatus = AppStatus.SCRAPING_COMPLETE
             } catch (e: Exception) {
                 if (e is CancellationException) return@launch
@@ -124,6 +128,7 @@ class HomeScreenViewModel(application: Application) : AndroidViewModel(applicati
         scrapingJob?.cancel()
         appStatus = AppStatus.IDLE
         tracks.clear()
+        DownloadState.playlistMetadata = null
     }
 
     fun reset() {
@@ -131,6 +136,7 @@ class HomeScreenViewModel(application: Application) : AndroidViewModel(applicati
         spotifyLink = ""
         appStatus = AppStatus.IDLE
         currentTrack = -1
+        DownloadState.playlistMetadata = null
     }
     
     fun getFailedDownloadsCount(): Int = tracks.count { it.status == dev.sumanth.spd.model.DownloadStatus.FAILED }

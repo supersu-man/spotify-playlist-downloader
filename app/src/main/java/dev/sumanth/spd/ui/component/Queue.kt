@@ -1,5 +1,6 @@
 package dev.sumanth.spd.ui.component
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,15 +16,19 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Error
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -37,14 +42,121 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
 import dev.sumanth.spd.model.AppStatus
 import dev.sumanth.spd.model.DownloadStatus
 import dev.sumanth.spd.model.Track
 import dev.sumanth.spd.ui.viewmodel.HomeScreenViewModel
+import dev.sumanth.spd.utils.SpotifyScraper
+
+fun formatDuration(durationMs: Long): String {
+    if (durationMs <= 0) return ""
+    val totalSeconds = durationMs / 1000
+    val hours = totalSeconds / 3600
+    val minutes = (totalSeconds % 3600) / 60
+    val seconds = totalSeconds % 60
+
+    return when {
+        hours > 0 -> if (minutes > 0) "$hours hr $minutes min" else "$hours hr"
+        minutes > 0 -> if (seconds > 0) "$minutes min $seconds sec" else "$minutes min"
+        else -> "$seconds sec"
+    }
+}
+
+@Composable
+fun PlaylistHeaderCard(
+    metadata: SpotifyScraper.PlaylistMetadata,
+    totalTrackCount: Int,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+        ),
+        shape = RoundedCornerShape(12.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(72.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                contentAlignment = Alignment.Center
+            ) {
+                if (!metadata.coverImageUrl.isNullOrBlank()) {
+                    AsyncImage(
+                        model = metadata.coverImageUrl,
+                        contentDescription = "Playlist Cover",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Default.MusicNote,
+                        contentDescription = "Playlist Cover",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(36.dp)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.width(12.dp))
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.Center
+            ) {
+                if (metadata.name.isNotBlank()) {
+                    Text(
+                        text = metadata.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                if (!metadata.ownerName.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = "By ${metadata.ownerName}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                val durationText = formatDuration(metadata.totalDurationMs)
+                val countText = if (totalTrackCount > 0) "$totalTrackCount tracks" else ""
+                val infoText = listOf(countText, durationText).filter { it.isNotBlank() }.joinToString(" • ")
+
+                if (infoText.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = infoText,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+        }
+    }
+}
 
 @Composable
 fun Queue(viewModel: HomeScreenViewModel) {
@@ -114,6 +226,14 @@ fun Queue(viewModel: HomeScreenViewModel) {
                         trackColor = MaterialTheme.colorScheme.surfaceVariant,
                     )
                 }
+            }
+
+            if (!isScraping && viewModel.playlistMetadata != null) {
+                Spacer(modifier = Modifier.height(8.dp))
+                PlaylistHeaderCard(
+                    metadata = viewModel.playlistMetadata!!,
+                    totalTrackCount = viewModel.tracks.size
+                )
             }
 
             Spacer(modifier = Modifier.height(8.dp))

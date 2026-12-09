@@ -345,11 +345,34 @@ class SpotifyScraper(private val client: OkHttpClient = OkHttpClient()) {
                 throw Exception("Playlist is private, make it public")
             }
             val totalCount = p.optJSONObject("content")?.optInt("totalCount") ?: 0
-            val ownerName = p.optJSONObject("ownerV2")?.optJSONObject("data")?.optString("name")
+            val ownerData = p.optJSONObject("ownerV2")?.optJSONObject("data")
+            val ownerName = ownerData?.optString("name")
+                ?.takeIf { it.isNotBlank() }
+                ?: ownerData?.optJSONObject("profile")?.optString("name")
+                ?.takeIf { it.isNotBlank() }
+                ?: p.optJSONObject("owner")?.optString("name")
+                ?.takeIf { it.isNotBlank() }
             val followers = p.optInt("followers", 0)
             val description = p.optString("description", "")
+
+            val imagesArray = p.optJSONObject("images")?.optJSONArray("items")
+            val coverImageUrl = if (imagesArray != null && imagesArray.length() > 0) {
+                val sources = imagesArray.getJSONObject(0).optJSONArray("sources")
+                if (sources != null && sources.length() > 0) {
+                    sources.getJSONObject(0).optString("url")
+                } else null
+            } else {
+                val sources = p.optJSONObject("coverArt")?.optJSONArray("sources")
+                if (sources != null && sources.length() > 0) {
+                    sources.getJSONObject(0).optString("url")
+                } else {
+                    p.optJSONArray("images")?.let { arr ->
+                        if (arr.length() > 0) arr.getJSONObject(0).optString("url") else null
+                    }
+                }
+            }
             
-            Log.d(TAG, "getPlaylistMetadata: Found playlist name = $name, totalCount = $totalCount, owner = $ownerName")
+            Log.d(TAG, "getPlaylistMetadata: Found playlist name = $name, totalCount = $totalCount, owner = $ownerName, cover = $coverImageUrl")
 
             return PlaylistMetadata(
                 id = playlistId,
@@ -357,7 +380,8 @@ class SpotifyScraper(private val client: OkHttpClient = OkHttpClient()) {
                 totalCount = totalCount,
                 ownerName = ownerName,
                 followers = followers,
-                description = description
+                description = description,
+                coverImageUrl = coverImageUrl
             )
         }
     }
@@ -431,6 +455,12 @@ class SpotifyScraper(private val client: OkHttpClient = OkHttpClient()) {
                         artistsText.add(artistsArray.getJSONObject(j).optJSONObject("profile")?.optString("name") ?: "")
                     }
                     
+                    val durationObj = trackData.optJSONObject("trackDuration") ?: trackData.optJSONObject("duration")
+                    val durationMs = durationObj?.optLong("totalMilliseconds") ?: run {
+                        val dMs = trackData.optLong("durationMs", 0L)
+                        if (dMs > 0L) dMs else trackData.optLong("trackDurationMs", 0L)
+                    }
+
                     if (name.isNotEmpty()) {
                         val album = trackData.optJSONObject("albumOfTrack") ?: trackData.optJSONObject("album")
                         val coverArt = album?.optJSONObject("coverArt")
@@ -439,7 +469,7 @@ class SpotifyScraper(private val client: OkHttpClient = OkHttpClient()) {
                             sources.getJSONObject(sources.length() - 1).optString("url")
                         } else null
 
-                        tracks.add(Track(name, artistsText.joinToString(", "), DownloadStatus.IDLE, imageUrl))
+                        tracks.add(Track(name, artistsText.joinToString(", "), DownloadStatus.IDLE, imageUrl, durationMs = durationMs))
                     }
                 }
                 
@@ -451,8 +481,16 @@ class SpotifyScraper(private val client: OkHttpClient = OkHttpClient()) {
             Thread.sleep(150)
         }
 
+        val totalDurationMs = tracks.sumOf { it.durationMs }
+        val finalCoverUrl = metadata.coverImageUrl.takeIf { !it.isNullOrBlank() }
+            ?: tracks.firstOrNull { !it.imageUrl.isNullOrBlank() }?.imageUrl
+        val finalMetadata = metadata.copy(
+            coverImageUrl = finalCoverUrl,
+            totalDurationMs = totalDurationMs
+        )
+
         Log.d(TAG, "scrapePlaylist: Scraping completed. Scraped ${tracks.size} tracks total.")
-        return ScrapeResult(metadata, tracks.size, tracks)
+        return ScrapeResult(finalMetadata, tracks.size, tracks)
     }
 
     data class ScrapeResult(
@@ -463,11 +501,13 @@ class SpotifyScraper(private val client: OkHttpClient = OkHttpClient()) {
 
     private data class SessionInfo(val serverTime: Long?, val clientVersion: String)
     data class PlaylistMetadata(
-        val id: String, 
-        val name: String, 
-        val totalCount: Int,
+        val id: String = "", 
+        val name: String = "", 
+        val totalCount: Int = 0,
         val ownerName: String? = null,
         val followers: Int = 0,
-        val description: String? = null
+        val description: String? = null,
+        val coverImageUrl: String? = null,
+        val totalDurationMs: Long = 0L
     )
 }
