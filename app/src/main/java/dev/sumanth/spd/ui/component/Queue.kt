@@ -2,6 +2,7 @@ package dev.sumanth.spd.ui.component
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,15 +17,21 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Error
+import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.SwapVert
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -33,13 +40,20 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TriStateCheckbox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -166,7 +180,10 @@ fun Queue(viewModel: HomeScreenViewModel) {
     val isDownloadComplete = viewModel.appStatus == AppStatus.DOWNLOADING_COMPLETE
     val isScrapingComplete = viewModel.appStatus == AppStatus.SCRAPING_COMPLETE
     val failedCount = viewModel.getFailedDownloadsCount()
+    val downloadedCount = viewModel.getDownloadedCount()
     val selectedCount = viewModel.getSelectedTracksCount()
+
+    var searchQuery by rememberSaveable { mutableStateOf("") }
 
     LaunchedEffect(viewModel.currentTrack) {
         if (viewModel.currentTrack >= 0) {
@@ -176,42 +193,26 @@ fun Queue(viewModel: HomeScreenViewModel) {
 
     Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                val title = if (isScraping) {
-                    if (viewModel.totalTracksToScrape > 0) "Scraping (${viewModel.tracks.size}/${viewModel.totalTracksToScrape})"
-                    else "Scraping..."
-                } else {
-                    "Queue (${viewModel.tracks.size})"
-                }
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleLarge
-                )
-                
-                if (!isScraping) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text(
-                                text = "Downloaded: ${viewModel.getDownloadedCount()}",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            Text(
-                                text = "Failed: ${viewModel.getFailedDownloadsCount()}",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.error
-                            )
-                        }
-                    }
-                }
-            }
 
             if (isScraping) {
-                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val title = if (viewModel.totalTracksToScrape > 0) {
+                        "Scraping (${viewModel.tracks.size}/${viewModel.totalTracksToScrape})"
+                    } else {
+                        "Scraping..."
+                    }
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
                 if (viewModel.totalTracksToScrape > 0) {
                     LinearProgressIndicator(
                         progress = { viewModel.tracks.size.toFloat() / viewModel.totalTracksToScrape },
@@ -226,74 +227,225 @@ fun Queue(viewModel: HomeScreenViewModel) {
                         trackColor = MaterialTheme.colorScheme.surfaceVariant,
                     )
                 }
+                Spacer(modifier = Modifier.height(8.dp))
             }
 
             if (!isScraping && viewModel.playlistMetadata != null) {
-                Spacer(modifier = Modifier.height(8.dp))
                 PlaylistHeaderCard(
                     metadata = viewModel.playlistMetadata!!,
                     totalTrackCount = viewModel.tracks.size
                 )
+                Spacer(modifier = Modifier.height(8.dp))
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
-
             if (!isScraping && viewModel.tracks.isNotEmpty()) {
-                val allSelected = viewModel.tracks.all { it.isSelected }
-                val totalCount = viewModel.tracks.size
+
+                // Search Bar
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 8.dp),
+                    placeholder = { Text("Search title or artist...") },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Default.Search,
+                            contentDescription = "Search"
+                        )
+                    },
+                    trailingIcon = {
+                        if (searchQuery.isNotEmpty()) {
+                            IconButton(onClick = { searchQuery = "" }) {
+                                Icon(
+                                    imageVector = Icons.Default.Clear,
+                                    contentDescription = "Clear search"
+                                )
+                            }
+                        }
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                    )
+                )
+
+                // Filter tracks according to search query
+                val filteredTracksWithIndex = viewModel.tracks.mapIndexed { index, track -> index to track }
+                    .filter { (_, track) ->
+                        searchQuery.isBlank() ||
+                                track.title.contains(searchQuery, ignoreCase = true) ||
+                                track.artist.contains(searchQuery, ignoreCase = true)
+                    }
+
+                // Quick Action Chips
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(bottom = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    AssistChip(
+                        onClick = { viewModel.selectFailedOnly() },
+                        enabled = !isDownloading && failedCount > 0,
+                        label = { Text("Select Failed Only") },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Default.ErrorOutline,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    )
+
+                    AssistChip(
+                        onClick = { viewModel.invertSelection() },
+                        enabled = !isDownloading,
+                        label = { Text("Invert Selection") },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Default.SwapVert,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    )
+                }
+
+                // Select All & Downloaded/Failed Count (single row)
+                val allFilteredSelected = filteredTracksWithIndex.isNotEmpty() &&
+                        filteredTracksWithIndex.all { (_, track) -> track.isSelected }
+                val noneFilteredSelected = filteredTracksWithIndex.none { (_, track) -> track.isSelected }
                 val toggleState = when {
-                    allSelected -> ToggleableState.On
-                    viewModel.tracks.none { it.isSelected } -> ToggleableState.Off
+                    allFilteredSelected -> ToggleableState.On
+                    noneFilteredSelected -> ToggleableState.Off
                     else -> ToggleableState.Indeterminate
                 }
+                val filteredIndices = filteredTracksWithIndex.map { it.first }
 
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable(enabled = !isDownloading) {
-                            viewModel.selectAllTracks(toggleState != ToggleableState.On)
-                        }
                         .padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    TriStateCheckbox(
-                        state = toggleState,
-                        onClick = {
-                            viewModel.selectAllTracks(toggleState != ToggleableState.On)
-                        },
-                        enabled = !isDownloading
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Select All ($selectedCount/$totalCount)",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.clickable(enabled = !isDownloading) {
+                            val nextSelect = toggleState != ToggleableState.On
+                            if (searchQuery.isBlank()) {
+                                viewModel.selectAllTracks(nextSelect)
+                            } else {
+                                viewModel.selectAllFilteredTracks(filteredIndices, nextSelect)
+                            }
+                        }
+                    ) {
+                        TriStateCheckbox(
+                            state = toggleState,
+                            onClick = {
+                                val nextSelect = toggleState != ToggleableState.On
+                                if (searchQuery.isBlank()) {
+                                    viewModel.selectAllTracks(nextSelect)
+                                } else {
+                                    viewModel.selectAllFilteredTracks(filteredIndices, nextSelect)
+                                }
+                            },
+                            enabled = !isDownloading
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        val selectAllLabel = if (searchQuery.isBlank()) {
+                            "Select All ($selectedCount/${viewModel.tracks.size})"
+                        } else {
+                            "Select All (${filteredTracksWithIndex.count { it.second.isSelected }}/${filteredTracksWithIndex.size})"
+                        }
+                        Text(
+                            text = selectAllLabel,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+
+                    if (downloadedCount > 0 || failedCount > 0) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (downloadedCount > 0) {
+                                Text(
+                                    text = "Downloaded: $downloadedCount",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                            if (failedCount > 0) {
+                                Text(
+                                    text = "Failed: $failedCount",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.error,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+                    }
                 }
                 HorizontalDivider(modifier = Modifier.padding(bottom = 4.dp), thickness = 0.5.dp)
-            }
 
-            LazyColumn(
-                modifier = Modifier.weight(1f),
-                state = listState,
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                itemsIndexed(viewModel.tracks) { index, track ->
-                    TrackItem(
-                        index = index + 1,
-                        track = track,
-                        onSelectionChange = {
-                            viewModel.toggleTrackSelection(index)
-                        },
-                        enabled = !isDownloading
-                    )
-                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp), thickness = 0.5.dp)
+                if (filteredTracksWithIndex.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                text = "No tracks found matching \"$searchQuery\"",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            OutlinedButton(onClick = { searchQuery = "" }) {
+                                Text("Clear Search")
+                            }
+                        }
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.weight(1f),
+                        state = listState,
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        itemsIndexed(
+                            items = filteredTracksWithIndex,
+                            key = { _, (originalIndex, _) -> originalIndex }
+                        ) { _, (originalIndex, track) ->
+                            TrackItem(
+                                index = originalIndex + 1,
+                                track = track,
+                                onSelectionChange = {
+                                    viewModel.toggleTrackSelection(originalIndex)
+                                },
+                                enabled = !isDownloading
+                            )
+                            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp), thickness = 0.5.dp)
+                        }
+                    }
                 }
+            } else if (!isScraping) {
+                Spacer(modifier = Modifier.weight(1f))
             }
 
             Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 if (isScrapingComplete) {

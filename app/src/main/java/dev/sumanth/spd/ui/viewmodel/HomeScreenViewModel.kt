@@ -117,6 +117,26 @@ class HomeScreenViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
+    fun selectAllFilteredTracks(indices: List<Int>, selected: Boolean) {
+        for (i in indices) {
+            if (i in tracks.indices) {
+                tracks[i] = tracks[i].copy(isSelected = selected)
+            }
+        }
+    }
+
+    fun selectFailedOnly() {
+        for (i in tracks.indices) {
+            tracks[i] = tracks[i].copy(isSelected = tracks[i].status == dev.sumanth.spd.model.DownloadStatus.FAILED)
+        }
+    }
+
+    fun invertSelection() {
+        for (i in tracks.indices) {
+            tracks[i] = tracks[i].copy(isSelected = !tracks[i].isSelected)
+        }
+    }
+
     fun cancelDownload() {
         val intent = Intent(getApplication(), DownloadService::class.java).apply {
             action = DownloadService.ACTION_STOP

@@ -25,6 +25,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
+import dev.sumanth.spd.model.AppStatus
 import dev.sumanth.spd.model.NavigationItem
 import dev.sumanth.spd.ui.component.Background
 import dev.sumanth.spd.ui.component.BottomBar
@@ -78,8 +79,15 @@ class MainActivity : ComponentActivity() {
         setContent {
 
             val pagerState = rememberPagerState(pageCount = { navigationItems.size })
-            val title by remember {
-                derivedStateOf { navigationItems[pagerState.currentPage].title }
+            val appStatus = homeScreenViewModel.appStatus
+            val title by remember(pagerState.currentPage, appStatus) {
+                derivedStateOf {
+                    if (pagerState.currentPage == 0 && appStatus != AppStatus.IDLE) {
+                        "Queue"
+                    } else {
+                        navigationItems[pagerState.currentPage].title
+                    }
+                }
             }
 
             Background {
