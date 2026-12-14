@@ -58,7 +58,7 @@
 | **UI Framework** | [Jetpack Compose](https://developer.android.com/jetpack/compose) (Material 3) |
 | **Language** | Kotlin |
 | **Audio Sourcing** | [NewPipe Extractor](https://github.com/TeamNewPipe/NewPipeExtractor) |
-| **Media Processing** | [FFmpeg Kit](https://github.com/arthenica/ffmpeg-kit) |
+| **Media Processing** | [FFmpeg Kit](https://github.com/ffmpegkit-maintained/ffmpeg) |
 | **HTTP Client** | [OkHttp](https://github.com/square/okhttp) |
 | **Updater** | [apkupdater-library](https://github.com/supersu-man/apkupdater-library) |
 
