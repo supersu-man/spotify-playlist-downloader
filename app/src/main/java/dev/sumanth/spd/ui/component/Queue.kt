@@ -177,8 +177,6 @@ fun Queue(viewModel: HomeScreenViewModel) {
     val listState = rememberLazyListState()
     val isScraping = viewModel.appStatus == AppStatus.SCRAPING
     val isDownloading = viewModel.appStatus == AppStatus.DOWNLOADING
-    val isDownloadComplete = viewModel.appStatus == AppStatus.DOWNLOADING_COMPLETE
-    val isScrapingComplete = viewModel.appStatus == AppStatus.SCRAPING_COMPLETE
     val failedCount = viewModel.getFailedDownloadsCount()
     val downloadedCount = viewModel.getDownloadedCount()
     val selectedCount = viewModel.getSelectedTracksCount()
@@ -448,7 +446,7 @@ fun Queue(viewModel: HomeScreenViewModel) {
                     .padding(top = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                if (isScrapingComplete) {
+                if (!isScraping && !isDownloading) {
                     OutlinedButton(
                         onClick = { viewModel.reset() },
                         modifier = Modifier.height(56.dp)
@@ -462,8 +460,6 @@ fun Queue(viewModel: HomeScreenViewModel) {
                         when {
                             isScraping -> viewModel.cancelScraping()
                             isDownloading -> viewModel.cancelDownload()
-                            isDownloadComplete && failedCount > 0 -> viewModel.downloadPlaylist()
-                            isDownloadComplete -> viewModel.reset()
                             else -> viewModel.downloadPlaylist()
                         }
                     },
@@ -487,8 +483,6 @@ fun Queue(viewModel: HomeScreenViewModel) {
                     val text = when {
                         isScraping -> "Cancel Scraping"
                         isDownloading -> "Cancel Download"
-                        isDownloadComplete && failedCount > 0 -> "Retry Failed ($failedCount)"
-                        isDownloadComplete -> "Download Another"
                         selectedCount == viewModel.tracks.size -> "Download All"
                         else -> "Download Selected ($selectedCount)"
                     }
