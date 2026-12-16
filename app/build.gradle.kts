@@ -15,8 +15,8 @@ android {
         applicationId = "dev.sumanth.spd"
         minSdk = 24
         targetSdk = 36
-        versionCode = 36
-        versionName = "1.16.1"
+        versionCode = 37
+        versionName = "1.16.2"
     }
 
     buildTypes {
