@@ -35,6 +35,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import dev.sumanth.spd.BuildConfig
 import dev.sumanth.spd.ui.viewmodel.HomeScreenViewModel
 import dev.sumanth.spd.ui.viewmodel.PreferencesScreenViewModel
 import dev.sumanth.spd.utils.SharedPref
@@ -105,23 +106,25 @@ fun PreferencesScreen(viewModel: PreferencesScreenViewModel = viewModel()) {
             }
         }
 
-        Text("Updates", style = MaterialTheme.typography.titleMedium)
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text("Auto-check for updates", style = MaterialTheme.typography.bodyLarge)
-                Switch(
-                    checked = viewModel.autoUpdateCheck,
-                    onCheckedChange = {
-                        viewModel.autoUpdateCheck = it
-                        viewModel.sharedPref.storeAutoUpdateCheck(it)
-                    }
-                )
+        if (BuildConfig.ENABLE_UPDATE_CHECK) {
+            Text("Updates", style = MaterialTheme.typography.titleMedium)
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("Auto-check for updates", style = MaterialTheme.typography.bodyLarge)
+                    Switch(
+                        checked = viewModel.autoUpdateCheck,
+                        onCheckedChange = {
+                            viewModel.autoUpdateCheck = it
+                            viewModel.sharedPref.storeAutoUpdateCheck(it)
+                        }
+                    )
+                }
             }
         }
 
