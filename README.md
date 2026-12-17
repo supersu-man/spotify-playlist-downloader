@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="githubdocs/logo.png" alt="Logo">
+  <img src="fastlane/metadata/android/en-US/images/featureGraphic.png" alt="Logo">
 </p>
 
 <h1 align="center">Spotify Playlist Downloader</h1>

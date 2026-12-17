@@ -1,0 +1,9 @@
+Spotify Playlist Downloader is an intuitive Android application designed to download Spotify playlists directly to your local device storage.
+
+Features:
+* Direct Spotify Scraping: Scrape track metadata from public Spotify playlists without needing Spotify API keys or user account login.
+* YouTube Music Audio Sourcing: Matches tracks with high-quality YouTube Music audio streams via NewPipe Extractor.
+* Embedded Metadata & High-Res Cover Art: Embeds title, artist, album, and high-resolution cover art into audio files using FFmpeg Kit.
+* Storage Access Framework (SAF): Choose any custom folder on your device storage to store downloads.
+* Background Service & Download Queue: Live download progress tracking with notification bar support.
+* Flexible Format: Optional M4A to MP3 audio conversion.
