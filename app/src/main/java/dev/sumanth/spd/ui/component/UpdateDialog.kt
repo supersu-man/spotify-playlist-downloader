@@ -4,10 +4,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.lifecycle.viewModelScope
 import dev.sumanth.spd.ui.viewmodel.UpdaterViewModel
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 
 @Composable
 fun UpdateDialog(updaterViewModel: UpdaterViewModel) {
@@ -20,9 +17,7 @@ fun UpdateDialog(updaterViewModel: UpdaterViewModel) {
         confirmButton = {
             TextButton(
                 onClick = {
-                    updaterViewModel.viewModelScope.launch(Dispatchers.IO) {
-                        updaterViewModel.updater?.requestDownload()
-                    }
+                    updaterViewModel.downloadUpdate()
                     updaterViewModel.updateFound = false
                 }
             ) {

@@ -72,7 +72,7 @@ dependencies {
 
     implementation("com.squareup.okhttp3:okhttp:5.5.1")
     implementation("com.github.teamnewpipe:NewPipeExtractor:v0.27.1")
-    implementation("com.github.supersu-man:apkupdater-library:v2.2.0")
+    add("githubImplementation", "com.github.supersu-man:apkupdater-library:v2.2.0")
     implementation("com.arthenica:smart-exception-java:0.2.1")
     implementation("dev.ffmpegkit-maintained:ffmpeg-kit-audio:8.1.9")
 }
