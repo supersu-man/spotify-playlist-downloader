@@ -5,7 +5,8 @@
 <h1 align="center">Spotify Playlist Downloader</h1>
 
 <p align="center">
-  <img src="https://img.shields.io/github/v/release/supersu-man/spotify-playlist-downloader?style=for-the-badge&color=1DB954" alt="Release">
+  <a href="https://f-droid.org/en/packages/dev.sumanth.spd/"><img src="https://img.shields.io/f-droid/v/dev.sumanth.spd?style=for-the-badge&logo=f-droid&logoColor=white" alt="F-Droid"></a>
+  <a href="https://github.com/supersu-man/spotify-playlist-downloader/releases"><img src="https://img.shields.io/github/v/release/supersu-man/spotify-playlist-downloader?style=for-the-badge&color=1DB954" alt="Release"></a>
   <img src="https://img.shields.io/github/license/supersu-man/spotify-playlist-downloader?style=for-the-badge" alt="License">
   <img src="https://img.shields.io/github/stars/supersu-man/spotify-playlist-downloader?style=for-the-badge" alt="Stars">
 </p>
@@ -44,6 +45,14 @@
 
 ## 📥 Installation
 
+[<img src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png"
+    alt="Get it on F-Droid"
+    height="80">](https://f-droid.org/en/packages/dev.sumanth.spd/)
+
+### F-Droid
+Download and install the app directly from [**F-Droid**](https://f-droid.org/en/packages/dev.sumanth.spd/).
+
+### GitHub Releases
 1. Go to the [**Releases**](https://github.com/supersu-man/spotify-playlist-downloader/releases) page.
 2. Download the latest `.apk` release file.
 3. Install the APK on your Android device (ensure "Install from Unknown Sources" is enabled in your device settings).
