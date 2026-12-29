@@ -24,6 +24,7 @@ import androidx.core.net.toUri
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.CancellationException
+import org.schabi.newpipe.extractor.stream.StreamInfoItem
 
 data class FileMeta(val url: String, val name: String, val extention: String)
 
@@ -36,25 +37,66 @@ object DownloadManager {
     }
 
     fun getFileMeta(title: String, artist: String): FileMeta {
-        val extra = YouTube.getSearchExtractor(
-            title + " " + artist,
+        val queries = listOfNotNull(
+            "$title $artist".trim(),
+            if (artist.isNotBlank()) title.trim() else null
+        ).distinct()
+
+        val searchFilters = listOf(
             listOf(YoutubeSearchQueryHandlerFactory.MUSIC_SONGS),
-            null
-        ) as YoutubeMusicSearchExtractor
-        extra.fetchPage()
+            listOf(YoutubeSearchQueryHandlerFactory.VIDEOS),
+            emptyList()
+        )
 
-        val mediaLink = extra.initialPage.items.firstOrNull()?.url
-            ?: throw IOException("No search results found for $title")
+        var lastException: Exception? = null
 
-        val extractor = YouTube.getStreamExtractor(mediaLink)
-        extractor.fetchPage()
+        for (query in queries) {
+            for (filter in searchFilters) {
+                val searchExtractor = try {
+                    if (filter.isEmpty()) {
+                        YouTube.getSearchExtractor(query)
+                    } else {
+                        YouTube.getSearchExtractor(query, filter, null)
+                    }
+                } catch (e: Exception) {
+                    lastException = e
+                    continue
+                }
 
-        val bestStream = extractor.audioStreams
-            .filter { it.format?.suffix == "m4a" }
-            .maxByOrNull { it.bitrate }
-            ?: throw IOException("No audio streams found for $title")
+                try {
+                    searchExtractor.fetchPage()
+                } catch (e: Exception) {
+                    lastException = e
+                    continue
+                }
 
-        return FileMeta(url = bestStream.content, name = extractor.name, extention = "m4a")
+                val items = searchExtractor.initialPage.items ?: emptyList()
+                val candidateItems = items.filterIsInstance<StreamInfoItem>()
+                    .ifEmpty { items }
+
+                for (item in candidateItems.take(10)) {
+                    val mediaLink = item.url ?: continue
+                    try {
+                        val extractor = YouTube.getStreamExtractor(mediaLink)
+                        extractor.fetchPage()
+
+                        val bestStream = extractor.audioStreams
+                            ?.filter { it.format?.suffix == "m4a" }
+                            ?.maxByOrNull { it.bitrate }
+                            ?: extractor.audioStreams?.maxByOrNull { it.bitrate }
+
+                        if (bestStream != null) {
+                            val ext = bestStream.format?.suffix ?: "m4a"
+                            return FileMeta(url = bestStream.content, name = extractor.name, extention = ext)
+                        }
+                    } catch (e: Exception) {
+                        lastException = e
+                    }
+                }
+            }
+        }
+
+        throw IOException("No playable audio streams found for $title", lastException)
     }
 
     suspend fun downloadFile(

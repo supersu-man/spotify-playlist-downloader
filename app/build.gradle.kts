@@ -42,6 +42,10 @@ android {
         buildConfig = true
     }
 
+    testOptions {
+        unitTests.isReturnDefaultValues = true
+    }
+
     flavorDimensions += "distribution"
     productFlavors {
         create("github") {
@@ -75,4 +79,5 @@ dependencies {
     add("githubImplementation", "com.github.supersu-man:apkupdater-library:v2.2.0")
     implementation("com.arthenica:smart-exception-java:0.2.1")
     implementation("dev.ffmpegkit-maintained:ffmpeg-kit-audio:8.1.9")
+    testImplementation("junit:junit:4.13.2")
 }
