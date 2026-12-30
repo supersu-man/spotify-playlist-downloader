@@ -46,6 +46,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TriStateCheckbox
 import androidx.compose.runtime.Composable
@@ -237,6 +238,29 @@ fun Queue(viewModel: HomeScreenViewModel) {
             }
 
             if (!isScraping && viewModel.tracks.isNotEmpty()) {
+
+                // Convert to MP3 Option
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp, horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "Convert to MP3",
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Switch(
+                        checked = viewModel.convertToMp3,
+                        onCheckedChange = { viewModel.convertToMp3 = it },
+                        enabled = !isDownloading
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(4.dp))
 
                 // Search Bar
                 OutlinedTextField(
