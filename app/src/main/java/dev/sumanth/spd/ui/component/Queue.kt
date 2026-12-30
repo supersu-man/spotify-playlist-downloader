@@ -201,9 +201,9 @@ fun Queue(viewModel: HomeScreenViewModel) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     val title = if (viewModel.totalTracksToScrape > 0) {
-                        "Scraping (${viewModel.tracks.size}/${viewModel.totalTracksToScrape})"
+                        "Fetching (${viewModel.tracks.size}/${viewModel.totalTracksToScrape})"
                     } else {
-                        "Scraping..."
+                        "Fetching..."
                     }
                     Text(
                         text = title,
@@ -481,7 +481,7 @@ fun Queue(viewModel: HomeScreenViewModel) {
                         else -> Icons.Default.Download
                     }
                     val text = when {
-                        isScraping -> "Cancel Scraping"
+                        isScraping -> "Cancel Fetching"
                         isDownloading -> "Cancel Download"
                         selectedCount == viewModel.tracks.size -> "Download All"
                         else -> "Download Selected ($selectedCount)"

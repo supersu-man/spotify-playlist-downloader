@@ -75,7 +75,7 @@ class HomeScreenViewModel(application: Application) : AndroidViewModel(applicati
                     val message = if (e is IllegalArgumentException && e.message != null) {
                         e.message!!
                     } else {
-                        "Scraping failed: ${e.message}"
+                        "Fetching failed: ${e.message}"
                     }
                     Toast.makeText(getApplication(), message, Toast.LENGTH_LONG).show()
                     appStatus = AppStatus.IDLE

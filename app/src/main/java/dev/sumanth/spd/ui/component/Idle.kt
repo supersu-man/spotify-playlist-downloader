@@ -57,7 +57,7 @@ fun Idle(viewModel: HomeScreenViewModel) {
             onClick = { viewModel.startScraping() },
             modifier = Modifier.fillMaxWidth().height(48.dp),
         ) {
-            Text("Scrape Playlist")
+            Text("Fetch Playlist")
         }
 
     }
