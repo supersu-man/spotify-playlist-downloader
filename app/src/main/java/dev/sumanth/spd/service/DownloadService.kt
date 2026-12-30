@@ -50,6 +50,8 @@ class DownloadService : Service() {
         super.onDestroy()
         serviceScope.cancel()
         FFmpegKit.cancel()
+        DownloadManager.client.dispatcher.cancelAll()
+        cleanupDownloadingState()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -83,51 +85,69 @@ class DownloadService : Service() {
             var processedCount = 0
             val totalToDownload = selectedTracks.size
 
-            for ((i, track) in DownloadState.tracks.withIndex()) {
-                ensureActive()
-                if (!track.isSelected) continue
-                if (track.status == DownloadStatus.COMPLETE) continue
+            try {
+                for ((i, track) in DownloadState.tracks.withIndex()) {
+                    ensureActive()
+                    if (!track.isSelected) continue
+                    if (track.status == DownloadStatus.COMPLETE) continue
 
-                processedCount++
-                DownloadState.currentTrackIndex = i
-                DownloadState.tracks[i] = track.copy(status = DownloadStatus.DOWNLOADING)
-                
-                updateNotification(processedCount, totalToDownload, track.title)
+                    processedCount++
+                    DownloadState.currentTrackIndex = i
+                    DownloadState.tracks[i] = track.copy(status = DownloadStatus.DOWNLOADING)
+                    
+                    updateNotification(processedCount, totalToDownload, track.title)
 
-                try {
-                    val fileMeta = DownloadManager.getFileMeta(track.title, track.artist)
-                    DownloadManager.downloadFile(
-                        this@DownloadService,
-                        fileMeta.url,
-                        downloadPath,
-                        DownloadManager.sanitizeFilename(track.title),
-                        fileMeta.extention,
-                        convertToMp3,
-                        track.artist,
-                        track.imageUrl,
-                        createSubfolder,
-                        playlistName
-                    )
-                    DownloadState.tracks[i] = track.copy(status = DownloadStatus.COMPLETE)
-                } catch (e: Exception) {
-                    if (e is CancellationException) throw e
-                    e.printStackTrace()
-                    DownloadState.tracks[i] = track.copy(status = DownloadStatus.FAILED)
+                    try {
+                        val fileMeta = DownloadManager.getFileMeta(track.title, track.artist)
+                        ensureActive()
+                        DownloadManager.downloadFile(
+                            this@DownloadService,
+                            fileMeta.url,
+                            downloadPath,
+                            DownloadManager.sanitizeFilename(track.title),
+                            fileMeta.extention,
+                            convertToMp3,
+                            track.artist,
+                            track.imageUrl,
+                            createSubfolder,
+                            playlistName
+                        )
+                        ensureActive()
+                        DownloadState.tracks[i] = track.copy(status = DownloadStatus.COMPLETE)
+                    } catch (e: Exception) {
+                        if (e is CancellationException || !isActive) throw CancellationException("Download cancelled")
+                        e.printStackTrace()
+                        DownloadState.tracks[i] = track.copy(status = DownloadStatus.FAILED)
+                    }
                 }
+                DownloadState.appStatus = AppStatus.DOWNLOADING_COMPLETE
+            } finally {
+                cleanupDownloadingState()
+                stopForeground(true)
+                stopSelf()
             }
-            DownloadState.appStatus = AppStatus.DOWNLOADING_COMPLETE
-            DownloadState.currentTrackIndex = -1
-            stopForeground(true)
-            stopSelf()
         }
     }
 
     private fun stopDownloads() {
         downloadJob?.cancel()
         FFmpegKit.cancel()
-        DownloadState.appStatus = AppStatus.SCRAPING_COMPLETE
+        DownloadManager.client.dispatcher.cancelAll()
+        cleanupDownloadingState()
         stopForeground(true)
         stopSelf()
+    }
+
+    private fun cleanupDownloadingState() {
+        for (i in DownloadState.tracks.indices) {
+            if (DownloadState.tracks[i].status == DownloadStatus.DOWNLOADING) {
+                DownloadState.tracks[i] = DownloadState.tracks[i].copy(status = DownloadStatus.IDLE)
+            }
+        }
+        DownloadState.currentTrackIndex = -1
+        if (DownloadState.appStatus == AppStatus.DOWNLOADING) {
+            DownloadState.appStatus = AppStatus.SCRAPING_COMPLETE
+        }
     }
 
     private fun createNotificationChannel() {

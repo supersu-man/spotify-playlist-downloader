@@ -111,70 +111,74 @@ object DownloadManager {
         createSubfolder: Boolean = true,
         playlistName: String? = null
     ) {
-        val request = okhttp3.Request.Builder()
-            .url(url)
-            .addHeader("Range", "bytes=0-")
-            .build()
-
         val tempFile = File(context.cacheDir, "$fileName.$extension")
-        
-        client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) throw IOException("Unexpected code $response")
+        var thumbFile: File? = null
+        var processedFile: File? = null
 
-            val body = response.body ?: throw IOException("Empty response body")
-            
-            body.byteStream().use { input ->
-                FileOutputStream(tempFile).use { output ->
-                    val buffer = ByteArray(8192)
-                    var bytesRead: Int
-                    while (input.read(buffer).also { bytesRead = it } != -1) {
-                        if (!currentCoroutineContext().isActive) {
-                            throw CancellationException("Download cancelled")
+        try {
+            val request = okhttp3.Request.Builder()
+                .url(url)
+                .addHeader("Range", "bytes=0-")
+                .build()
+
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) throw IOException("Unexpected code $response")
+
+                val body = response.body ?: throw IOException("Empty response body")
+                
+                body.byteStream().use { input ->
+                    FileOutputStream(tempFile).use { output ->
+                        val buffer = ByteArray(8192)
+                        var bytesRead: Int
+                        while (input.read(buffer).also { bytesRead = it } != -1) {
+                            if (!currentCoroutineContext().isActive) {
+                                throw CancellationException("Download cancelled")
+                            }
+                            output.write(buffer, 0, bytesRead)
                         }
-                        output.write(buffer, 0, bytesRead)
                     }
                 }
             }
-        }
 
-        val thumbFile = imageUrl?.let { downloadThumbnail(it) }
+            thumbFile = imageUrl?.let { downloadThumbnail(it) }
 
-        val processedFile = if (convertToMp3) {
-            convertToMp3(tempFile, fileName, artist, thumbFile)
-        } else {
-            tagFile(tempFile, extension, fileName, artist, thumbFile)
-        }
-
-        // Copy to SAF
-        val folderUri = folderUriString.toUri()
-        var pickedDir = DocumentFile.fromTreeUri(context, folderUri)
-            ?: throw IOException("Failed to get document from tree URI")
-
-        if (createSubfolder && !playlistName.isNullOrBlank()) {
-            val sanitizedPlaylistName = sanitizeFilename(playlistName)
-            var subDir = pickedDir.findFile(sanitizedPlaylistName)
-            if (subDir == null || !subDir.isDirectory) {
-                subDir = pickedDir.createDirectory(sanitizedPlaylistName)
+            processedFile = if (convertToMp3) {
+                convertToMp3(tempFile, fileName, artist, thumbFile)
+            } else {
+                tagFile(tempFile, extension, fileName, artist, thumbFile)
             }
-            if (subDir != null) {
-                pickedDir = subDir
-            }
-        }
 
-        val finalExtension = if (convertToMp3) "mp3" else extension
-        val newFile = pickedDir.createFile("audio/*", "$fileName.$finalExtension")
-            ?: pickedDir.findFile("$fileName.$finalExtension")
-            ?: throw IOException("Failed to create file in selected folder")
+            // Copy to SAF
+            val folderUri = folderUriString.toUri()
+            var pickedDir = DocumentFile.fromTreeUri(context, folderUri)
+                ?: throw IOException("Failed to get document from tree URI")
 
-        context.contentResolver.openOutputStream(newFile.uri)?.use { output ->
-            processedFile.inputStream().use { input ->
-                input.copyTo(output)
+            if (createSubfolder && !playlistName.isNullOrBlank()) {
+                val sanitizedPlaylistName = sanitizeFilename(playlistName)
+                var subDir = pickedDir.findFile(sanitizedPlaylistName)
+                if (subDir == null || !subDir.isDirectory) {
+                    subDir = pickedDir.createDirectory(sanitizedPlaylistName)
+                }
+                if (subDir != null) {
+                    pickedDir = subDir
+                }
             }
+
+            val finalExtension = if (convertToMp3) "mp3" else extension
+            val newFile = pickedDir.createFile("audio/*", "$fileName.$finalExtension")
+                ?: pickedDir.findFile("$fileName.$finalExtension")
+                ?: throw IOException("Failed to create file in selected folder")
+
+            context.contentResolver.openOutputStream(newFile.uri)?.use { output ->
+                processedFile.inputStream().use { input ->
+                    input.copyTo(output)
+                }
+            }
+        } finally {
+            processedFile?.delete()
+            if (tempFile.exists()) tempFile.delete()
+            thumbFile?.delete()
         }
-        
-        processedFile.delete()
-        if (processedFile != tempFile) tempFile.delete()
-        thumbFile?.delete()
     }
 
     fun sanitizeFilename(name: String): String {
